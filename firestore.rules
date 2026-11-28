@@ -1,0 +1,502 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Hardened Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 4 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlug(slug) {
+      return slug is string && slug.size() >= 1 && slug.size() <= 80 && slug.matches('^[a-z0-9\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isProjectOwner(projectId) {
+      return exists(/databases/$(database)/documents/projects/$(projectId))
+        && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
+    }
+
+    function isPublishedSiteOwner(slug) {
+      return exists(/databases/$(database)/documents/publishedSites/$(slug))
+        && get(/databases/$(database)/documents/publishedSites/$(slug)).data.ownerId == request.auth.uid;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'title',
+          'description',
+          'slug',
+          'status',
+          'publishedUrl',
+          'businessInfo',
+          'files',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'title',
+          'description',
+          'slug',
+          'status',
+          'publishedUrl',
+          'businessInfo',
+          'files',
+          'analysis',
+          'website',
+          'publishedSnapshot',
+          'createdAt',
+          'updatedAt',
+          'publishedAt'
+        ])
+        && isValidId(data.id)
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId == request.auth.uid
+        && data.title is string && data.title.size() <= 200
+        && data.description is string && data.description.size() <= 4000
+        && isValidSlug(data.slug)
+        && data.status in ['draft', 'published']
+        && data.publishedUrl is string && data.publishedUrl.size() <= 300
+        && data.businessInfo is map
+        && data.files is list && data.files.size() <= 50
+        && (data.files.size() == 0 || data.files[0] is map)
+        && (!('analysis' in data) || data.analysis == null || data.analysis is map)
+        && (!('website' in data) || data.website == null || data.website is map)
+        && (!('publishedSnapshot' in data) || data.publishedSnapshot == null || data.publishedSnapshot is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('publishedAt' in data) || data.publishedAt == null || data.publishedAt is timestamp);
+    }
+
+    function isValidProjectAsset(data, projectId, assetId) {
+      return data.keys().hasAll([
+          'id',
+          'projectId',
+          'ownerId',
+          'category',
+          'originalName',
+          'mimeType',
+          'sizeBytes',
+          'chunkCount',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'projectId',
+          'ownerId',
+          'category',
+          'originalName',
+          'mimeType',
+          'sizeBytes',
+          'chunkCount',
+          'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.id == assetId
+        && isValidId(data.projectId)
+        && data.projectId == projectId
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId == request.auth.uid
+        && data.category in ['pdf', 'pricelist', 'photo']
+        && data.originalName is string && data.originalName.size() >= 1 && data.originalName.size() <= 140
+        && data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 100
+        && data.sizeBytes is int && data.sizeBytes > 0 && data.sizeBytes <= 15728640
+        && data.chunkCount is int && data.chunkCount >= 1 && data.chunkCount <= 35
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAssetChunk(data, projectId, assetId, chunkId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'projectId',
+          'assetId',
+          'index',
+          'data',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'projectId',
+          'assetId',
+          'index',
+          'data',
+          'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.id == chunkId
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId == request.auth.uid
+        && isValidId(data.projectId)
+        && data.projectId == projectId
+        && isValidId(data.assetId)
+        && data.assetId == assetId
+        && data.index is int && data.index >= 0 && data.index < 35
+        && data.data is string && data.data.size() >= 1 && data.data.size() <= 850000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPublishedSite(data) {
+      return data.keys().hasAll([
+          'slug',
+          'projectId',
+          'ownerId',
+          'businessName',
+          'website',
+          'publishedAt'
+        ])
+        && data.keys().hasOnly([
+          'slug',
+          'projectId',
+          'ownerId',
+          'businessName',
+          'socialLinks',
+          'website',
+          'publishedAt'
+        ])
+        && isValidSlug(data.slug)
+        && isValidId(data.projectId)
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId == request.auth.uid
+        && data.businessName is string && data.businessName.size() <= 200
+        && (!('socialLinks' in data) || data.socialLinks == null || data.socialLinks is map)
+        && data.website is map
+        && data.publishedAt is timestamp;
+    }
+
+    function isValidPublishedMedia(data, slug, mediaId) {
+      return data.keys().hasAll([
+          'id',
+          'slug',
+          'ownerId',
+          'mimeType',
+          'sizeBytes',
+          'chunkCount',
+          'publishedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'slug',
+          'ownerId',
+          'mimeType',
+          'sizeBytes',
+          'chunkCount',
+          'publishedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == mediaId
+        && isValidSlug(data.slug)
+        && data.slug == slug
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId == request.auth.uid
+        && data.mimeType in ['image/jpeg', 'image/png', 'image/webp']
+        && data.sizeBytes is int && data.sizeBytes > 0 && data.sizeBytes <= 10485760
+        && data.chunkCount is int && data.chunkCount >= 1 && data.chunkCount <= 25
+        && data.publishedAt is timestamp;
+    }
+
+    function isValidPublishedMediaChunk(data, slug, mediaId, chunkId) {
+      return data.keys().hasAll([
+          'id',
+          'slug',
+          'mediaId',
+          'ownerId',
+          'index',
+          'data',
+          'publishedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'slug',
+          'mediaId',
+          'ownerId',
+          'index',
+          'data',
+          'publishedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == chunkId
+        && isValidSlug(data.slug)
+        && data.slug == slug
+        && isValidId(data.mediaId)
+        && data.mediaId == mediaId
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId == request.auth.uid
+        && data.index is int && data.index >= 0 && data.index < 25
+        && data.data is string && data.data.size() >= 1 && data.data.size() <= 850000
+        && data.publishedAt is timestamp;
+    }
+
+    function isValidInquiry(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'email', 'message', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'name', 'email', 'phone', 'message', 'createdAt'])
+        && isValidId(data.id)
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && (!('phone' in data) || data.phone == null || (data.phone is string && data.phone.size() <= 50))
+        && data.message is string && data.message.size() >= 2 && data.message.size() <= 2000
+        && data.createdAt is timestamp;
+    }
+
+    // Startup connectivity check document
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    // Private Owner Website Projects
+    match /projects/{projectId} {
+      allow get: if isSignedIn() && isValidId(projectId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isSignedIn()
+        && isValidId(projectId)
+        && isValidProject(incoming())
+        && incoming().id == projectId
+        && incoming().status == 'draft'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(projectId)
+        && isValidProject(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Edit business info, files, analysis, website content, or slug
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title',
+            'description',
+            'slug',
+            'publishedUrl',
+            'businessInfo',
+            'files',
+            'analysis',
+            'website',
+            'updatedAt'
+          ])
+          ||
+          // Action 2: Publish or republish website
+          (
+            incoming().status == 'published'
+            && incoming().publishedSnapshot is map
+            && incoming().publishedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'slug',
+              'publishedUrl',
+              'publishedSnapshot',
+              'publishedAt',
+              'website',
+              'updatedAt'
+            ])
+          )
+          ||
+          // Action 3: Unpublish back to draft
+          (
+            incoming().status == 'draft'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidId(projectId) && existing().ownerId == request.auth.uid;
+
+      // Private Project Assets (Master Gate on parent project owner)
+      match /assets/{assetId} {
+        allow get: if isSignedIn()
+          && isValidId(projectId)
+          && isValidId(assetId)
+          && isProjectOwner(projectId);
+
+        allow list: if isSignedIn() && isValidId(projectId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isSignedIn()
+          && isValidId(projectId)
+          && isValidId(assetId)
+          && isValidProjectAsset(incoming(), projectId, assetId)
+          && incoming().createdAt == request.time
+          && isProjectOwner(projectId);
+
+        allow delete: if isSignedIn()
+          && isValidId(projectId)
+          && isValidId(assetId)
+          && isProjectOwner(projectId);
+
+        match /chunks/{chunkId} {
+          allow get: if isSignedIn()
+            && isValidId(projectId)
+            && isValidId(assetId)
+            && isValidId(chunkId)
+            && isProjectOwner(projectId);
+
+          allow list: if false;
+
+          allow create: if isSignedIn()
+            && isValidId(projectId)
+            && isValidId(assetId)
+            && isValidId(chunkId)
+            && isValidAssetChunk(incoming(), projectId, assetId, chunkId)
+            && incoming().createdAt == request.time
+            && isProjectOwner(projectId);
+
+          allow delete: if isSignedIn()
+            && isValidId(projectId)
+            && isValidId(assetId)
+            && isValidId(chunkId)
+            && isProjectOwner(projectId);
+        }
+      }
+    }
+
+    // Public Published Sites (get by exact slug only; listing prohibited)
+    match /publishedSites/{slug} {
+      allow get: if isValidSlug(slug);
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && isValidSlug(slug)
+        && isValidPublishedSite(incoming())
+        && incoming().slug == slug
+        && incoming().publishedAt == request.time
+        && isProjectOwner(incoming().projectId);
+
+      allow update: if isSignedIn()
+        && isValidSlug(slug)
+        && isValidPublishedSite(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().projectId == existing().projectId
+        && incoming().slug == existing().slug
+        && incoming().publishedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'businessName',
+          'socialLinks',
+          'website',
+          'publishedAt'
+        ]);
+
+      allow delete: if isSignedIn() && isValidSlug(slug) && existing().ownerId == request.auth.uid;
+
+      // Public Published Photo Media (get by exact mediaId only; listing prohibited)
+      match /media/{mediaId} {
+        allow get: if isValidSlug(slug) && isValidId(mediaId);
+        allow list: if false;
+
+        allow create: if isSignedIn()
+          && isValidSlug(slug)
+          && isValidId(mediaId)
+          && isValidPublishedMedia(incoming(), slug, mediaId)
+          && incoming().publishedAt == request.time
+          && isPublishedSiteOwner(slug);
+
+        allow update: if isSignedIn()
+          && isValidSlug(slug)
+          && isValidId(mediaId)
+          && isValidPublishedMedia(incoming(), slug, mediaId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().slug == existing().slug
+          && incoming().publishedAt == request.time
+          && isPublishedSiteOwner(slug)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'mimeType',
+            'sizeBytes',
+            'chunkCount',
+            'publishedAt'
+          ]);
+
+        allow delete: if isSignedIn()
+          && isValidSlug(slug)
+          && isValidId(mediaId)
+          && isPublishedSiteOwner(slug);
+
+        match /chunks/{chunkId} {
+          allow get: if isValidSlug(slug) && isValidId(mediaId) && isValidId(chunkId);
+          allow list: if false;
+
+          allow create: if isSignedIn()
+            && isValidSlug(slug)
+            && isValidId(mediaId)
+            && isValidId(chunkId)
+            && isValidPublishedMediaChunk(incoming(), slug, mediaId, chunkId)
+            && incoming().publishedAt == request.time
+            && isPublishedSiteOwner(slug);
+
+          allow update: if isSignedIn()
+            && isValidSlug(slug)
+            && isValidId(mediaId)
+            && isValidId(chunkId)
+            && isValidPublishedMediaChunk(incoming(), slug, mediaId, chunkId)
+            && existing().ownerId == request.auth.uid
+            && incoming().ownerId == existing().ownerId
+            && incoming().id == existing().id
+            && incoming().slug == existing().slug
+            && incoming().mediaId == existing().mediaId
+            && incoming().publishedAt == request.time
+            && isPublishedSiteOwner(slug)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'index',
+              'data',
+              'publishedAt'
+            ]);
+
+          allow delete: if isSignedIn()
+            && isValidSlug(slug)
+            && isValidId(mediaId)
+            && isValidId(chunkId)
+            && isPublishedSiteOwner(slug);
+        }
+      }
+
+      // Visitor Inquiries (Master Gate on parent published site)
+      match /inquiries/{inquiryId} {
+        allow get: if isSignedIn()
+          && isValidSlug(slug)
+          && isValidId(inquiryId)
+          && get(/databases/$(database)/documents/publishedSites/$(slug)).data.ownerId == request.auth.uid;
+
+        allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidSlug(slug)
+          && isValidId(inquiryId)
+          && isValidInquiry(incoming())
+          && incoming().id == inquiryId
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/publishedSites/$(slug))
+          && incoming().ownerId == get(/databases/$(database)/documents/publishedSites/$(slug)).data.ownerId;
+
+        allow delete: if isSignedIn()
+          && isValidSlug(slug)
+          && isValidId(inquiryId)
+          && get(/databases/$(database)/documents/publishedSites/$(slug)).data.ownerId == request.auth.uid;
+      }
+    }
+  }
+}

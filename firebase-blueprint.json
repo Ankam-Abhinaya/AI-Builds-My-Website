@@ -1,0 +1,417 @@
+{
+  "entities": {
+    "Project": {
+      "title": "Project",
+      "description": "Private owner-scoped website builder project containing business information, uploaded file metadata, AI analysis, generated website content, design theme, and publishing status.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "published"]
+        },
+        "publishedUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "businessInfo": {
+          "type": "object"
+        },
+        "files": {
+          "type": "array"
+        },
+        "analysis": {
+          "type": "object"
+        },
+        "website": {
+          "type": "object"
+        },
+        "publishedSnapshot": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "publishedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "title",
+        "description",
+        "slug",
+        "status",
+        "publishedUrl",
+        "businessInfo",
+        "files",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProjectAsset": {
+      "title": "ProjectAsset",
+      "description": "Metadata for an uploaded file stored securely in Firestore when Firebase Storage bucket is unavailable.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "category": {
+          "type": "string",
+          "enum": ["pdf", "pricelist", "photo"]
+        },
+        "originalName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "mimeType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "sizeBytes": {
+          "type": "integer"
+        },
+        "chunkCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "ownerId",
+        "category",
+        "originalName",
+        "mimeType",
+        "sizeBytes",
+        "chunkCount",
+        "createdAt"
+      ]
+    },
+    "AssetChunk": {
+      "title": "AssetChunk",
+      "description": "Base64-encoded binary chunk belonging to a ProjectAsset.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "projectId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assetId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "index": {
+          "type": "integer"
+        },
+        "data": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 850000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "projectId",
+        "assetId",
+        "index",
+        "data",
+        "createdAt"
+      ]
+    },
+    "PublishedSite": {
+      "title": "PublishedSite",
+      "description": "Publicly readable snapshot of a published business website keyed by its unique URL slug.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "projectId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "businessName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "socialLinks": {
+          "type": "object"
+        },
+        "website": {
+          "type": "object"
+        },
+        "publishedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "slug",
+        "projectId",
+        "ownerId",
+        "businessName",
+        "website",
+        "publishedAt"
+      ]
+    },
+    "PublishedMedia": {
+      "title": "PublishedMedia",
+      "description": "Publicly readable image metadata associated with a published website.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "mimeType": {
+          "type": "string",
+          "enum": ["image/jpeg", "image/png", "image/webp"]
+        },
+        "sizeBytes": {
+          "type": "integer"
+        },
+        "chunkCount": {
+          "type": "integer"
+        },
+        "publishedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "slug",
+        "ownerId",
+        "mimeType",
+        "sizeBytes",
+        "chunkCount",
+        "publishedAt"
+      ]
+    },
+    "PublishedMediaChunk": {
+      "title": "PublishedMediaChunk",
+      "description": "Base64-encoded image chunk for a published website photo.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "mediaId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "index": {
+          "type": "integer"
+        },
+        "data": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 850000
+        },
+        "publishedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "slug",
+        "mediaId",
+        "ownerId",
+        "index",
+        "data",
+        "publishedAt"
+      ]
+    },
+    "SiteInquiry": {
+      "title": "SiteInquiry",
+      "description": "Contact form message submitted by a visitor on a published website.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "message": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "email",
+        "message",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Owner-scoped website builder projects"
+    },
+    "/projects/{projectId}/assets/{assetId}": {
+      "schema": { "$ref": "#/entities/ProjectAsset" },
+      "description": "Owner-scoped uploaded file asset metadata"
+    },
+    "/projects/{projectId}/assets/{assetId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/AssetChunk" },
+      "description": "Owner-scoped binary chunks for uploaded project assets"
+    },
+    "/publishedSites/{slug}": {
+      "schema": { "$ref": "#/entities/PublishedSite" },
+      "description": "Publicly accessible snapshots of published websites"
+    },
+    "/publishedSites/{slug}/media/{mediaId}": {
+      "schema": { "$ref": "#/entities/PublishedMedia" },
+      "description": "Publicly accessible photo metadata for published websites"
+    },
+    "/publishedSites/{slug}/media/{mediaId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/PublishedMediaChunk" },
+      "description": "Publicly accessible photo binary chunks for published websites"
+    },
+    "/publishedSites/{slug}/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/SiteInquiry" },
+      "description": "Visitor contact inquiries submitted on a published site"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "AI Builds My Website",
+  "description": "Professional AI-powered website builder that turns real business documents, links, and media into editable, publishable websites.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
